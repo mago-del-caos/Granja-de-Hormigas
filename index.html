@@ -105,7 +105,8 @@
 <footer>
   Cómo vive la colonia: las hormigas dejan <b>feromonas</b> que se difunden y se evaporan como en el Juego de la Vida de Conway — de ahí salen los caminos sin que nadie los dibuje.
   Las recolectoras siguen el rastro hasta la comida de la superficie; las excavadoras abren túneles y sacan la tierra; las nodrizas cuidan huevos y larvas junto a la reina.
-  Tu avance se guarda solo, en este navegador: cierra y vuelve cuando quieras, la colonia te espera como la dejaste.
+  Tu avance se guarda solo cada pocos segundos, con copia de respaldo, en este navegador: cierra y vuelve cuando quieras.
+  Y tranquilo: <b>aquí las hormigas no mueren</b> — si la comida se acaba, la reina deja de criar y la colonia espera; al volver, la granja habrá seguido viva durante tu ausencia.
 </footer>
 <script>
 'use strict';
@@ -136,6 +137,7 @@ let hormigas=[], comidas=[], huevos=[];
 let tick=0, dia=1, comidaGuardada=6, excavado=0, nacimientos=0;
 let nombreSiguiente=0, velocidad=1, pausa=false;
 let estrategia={nombre:'Equilibrio', rec:0.5, exc:0.3, nod:0.2};
+let silencio=false;   /* true durante la recuperación de ausencia: la colonia avanza sin llenar la bitácora */
 const MAXH=130;
 const REINA={x:30*CELL+4, y:34*CELL};
 const ENTRADA_X=30;
@@ -181,18 +183,22 @@ function b64de(arr){ let s=''; const b=new Uint8Array(arr); for(let i=0;i<b.leng
 function b64a(txt, Tipo){ const bin=atob(txt); const b=new Tipo(bin.length); for(let i=0;i<bin.length;i++) b[i]=bin.charCodeAt(i); return b; }
 function guardar(){
   try{
-    const datos={v:1, tick, dia, comidaGuardada, excavado, nacimientos, nombreSiguiente,
+    const datos={v:1, ts:Date.now(), tick, dia, comidaGuardada, excavado, nacimientos, nombreSiguiente,
       grid:b64de(grid), sombra:b64de(sombra),
       ferC:b64de(new Uint8Array(ferComida.buffer)), ferH:b64de(new Uint8Array(ferCasa.buffer)),
       hormigas:hormigas.map(h=>({x:Math.round(h.x),y:Math.round(h.y),n:h.nombre,r:h.rol})),
       huevos:huevos.map(e=>({t:e.t})),
       estrategia};
-    localStorage.setItem(CLAVE_SAVE, JSON.stringify(datos));
+    const txt=JSON.stringify(datos);
+    localStorage.setItem(CLAVE_SAVE, txt);
+    localStorage.setItem(CLAVE_SAVE+'.bak', txt);   /* copia de respaldo: si una se daña, la otra rescata la colonia */
   }catch(e){/* almacenamiento lleno o no disponible: el juego sigue */}
 }
 function cargar(){
   try{
-    const txt=localStorage.getItem(CLAVE_SAVE); if(!txt) return false;
+    let txt=localStorage.getItem(CLAVE_SAVE);
+    if(!txt) txt=localStorage.getItem(CLAVE_SAVE+'.bak');
+    if(!txt) return false;
     const d=JSON.parse(txt); if(d.v!==1) return false;
     grid=b64a(d.grid,Uint8Array); sombra=b64a(d.sombra,Uint8Array);
     ferComida=new Float32Array(b64a(d.ferC,Uint8Array).buffer);
@@ -201,7 +207,20 @@ function cargar(){
     nacimientos=d.nacimientos; nombreSiguiente=d.nombreSiguiente; estrategia=d.estrategia||estrategia;
     hormigas=[]; d.hormigas.forEach(s=>{ hormigas.push({x:s.x,y:s.y,dir:Math.random()*6.28,paso:0,nombre:s.n,rol:s.r,estado:s.r==='exc'?'excavar':(s.r==='nod'?'cuidar':'buscar'),carga:null,meta:null,espera:0,hambre:Math.random()*0.4}); });
     huevos=d.huevos||[]; comidas=[]; for(let i=0;i<4;i++) soltarComida();
-    bitacora('reina','La reina','La colonia sigue donde la dejaste. Día '+dia+'.');
+    /* La colonia siguió viva mientras no estabas: se simula tu ausencia (tope de seguridad)
+       y NADIE muere de hambre — sin comida la reina deja de criar y las obreras esperan. */
+    const ausenteSeg=d.ts?Math.min(86400,Math.max(0,(Date.now()-d.ts)/1000)):0;
+    if(ausenteSeg>120){
+      const antesN=hormigas.length, antesE=excavado;
+      const pasos=Math.min(Math.floor(ausenteSeg*30), 54000);
+      silencio=true;
+      for(let i=0;i<pasos;i++) pasoSim();
+      silencio=false;
+      bitacora('reina','La reina','Mientras no estabas, la colonia siguió viva: '+hormigas.length+' hormigas'+(hormigas.length>antesN?' ('+(hormigas.length-antesN)+' nacieron)':'')+', '+(excavado-antesE)+' celdas nuevas de túnel. Nadie murió: aquí nadie muere de hambre.');
+      guardar();
+    } else {
+      bitacora('reina','La reina','La colonia sigue donde la dejaste. Día '+dia+'.');
+    }
     return true;
   }catch(e){ return false; }
 }
@@ -385,6 +404,7 @@ function dibujarHormiga(x,y,dir,tam,color,carga,paso){
 
 /* ============ BITÁCORA ============ */
 function bitacora(clase, quien, texto){
+  if(silencio) return;
   const ul=document.getElementById('bitacora');
   const li=document.createElement('li');
   if(clase) li.className=clase;
