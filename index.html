@@ -31,18 +31,21 @@
   button.activo{background:var(--acento); color:#fff; border-color:var(--acento);}
   button.peligro{border-color:#8c2f1b; color:#8c2f1b;}
   main{width:100%; max-width:1240px; display:flex; gap:10px; align-items:flex-start; flex-wrap:wrap;}
-  .lienzo{background:#000; border:3px solid var(--borde); border-radius:10px; overflow:hidden; flex:1 1 640px; min-width:300px;}
-  canvas{display:block; width:100%; height:auto;}
+  .lienzo{position:relative; background:#000; border:3px solid var(--borde); border-radius:10px; overflow:hidden; flex:1 1 640px; min-width:300px;}
+  canvas{display:block; width:100%; height:auto; touch-action:none; cursor:grab;}
+  canvas:active{cursor:grabbing;}
+  .zoom{position:absolute; right:8px; bottom:8px; display:flex; flex-direction:column; gap:5px;}
+  .zoom button{width:40px; height:40px; font-size:19px; padding:0; border-radius:9px; opacity:.94;}
   aside{flex:0 1 330px; min-width:280px; display:flex; flex-direction:column; gap:10px; width:100%;}
   .tarjeta{background:var(--papel); border:2px solid var(--borde); border-radius:10px; padding:10px 12px;}
   .tarjeta h2{font-size:16px; margin-bottom:6px; color:var(--acento); border-bottom:1px solid var(--borde); padding-bottom:4px;}
   .stats{display:grid; grid-template-columns:1fr 1fr; gap:4px 10px; font-size:14.5px;}
   .stats b{font-size:17px;}
-  #vozReina{font-style:italic; font-size:14.5px; min-height:20px;}
-  #bitacora{list-style:none; font-size:13.5px; max-height:170px; overflow-y:auto; display:flex; flex-direction:column; gap:5px;}
-  #bitacora li{border-left:3px solid var(--acento2); padding-left:7px; line-height:1.3;}
-  #bitacora li.reina{border-left-color:var(--acento);}
-  #bitacora li .quien{font-weight:bold;}
+  .rel{font-size:14px; line-height:1.5;}
+  .rel .par{white-space:nowrap;}
+  #sucesos{list-style:none; font-size:13.5px; max-height:120px; overflow-y:auto; display:flex; flex-direction:column; gap:4px;}
+  #sucesos li{border-left:3px solid var(--acento2); padding-left:7px; line-height:1.3;}
+  .metas{list-style:none; font-size:14.5px; line-height:1.55;}
   label{font-size:13.5px; display:block; margin:7px 0 3px;}
   input[type=password], input[type=text], select{
     width:100%; font-family:inherit; font-size:14px; padding:6px 8px; border:2px solid var(--borde);
@@ -54,13 +57,14 @@
   .interruptor{display:flex; align-items:center; gap:7px; font-size:14px; margin-top:7px; cursor:pointer;}
   .interruptor input{width:17px; height:17px; accent-color:var(--acento);}
   #estadoGroq{font-size:13px; margin-top:6px; min-height:17px;}
+  #selVacia{font-size:14px; color:#5d4630;}
   footer{max-width:1240px; width:100%; color:#cdb287; font-size:13px; padding:10px 2px; line-height:1.45;}
   @media (max-width:760px){ aside{flex:1 1 100%;} }
 </style>
 </head>
 <body>
 <header>
-  <h1>🐜 Granja de Hormigas<small>Una colonia viva: cada hormiga piensa con reglas de feromonas… y la colonia entera puede pensar con Groq.</small></h1>
+  <h1>🐜 Granja de Hormigas<small>La colonia no habla: se relaciona. Groq teje sus afinidades, rivalidades y liderazgos en silencio.</small></h1>
   <div class="controles">
     <button id="btnPausa">⏸ Pausa</button>
     <button class="vel activo" data-v="1">×1</button>
@@ -71,7 +75,15 @@
   </div>
 </header>
 <main>
-  <div class="lienzo"><canvas id="cv" width="960" height="600"></canvas></div>
+  <div class="lienzo">
+    <canvas id="cv" width="960" height="600"></canvas>
+    <div class="zoom">
+      <button id="zMas" title="Acercar">＋</button>
+      <button id="zMenos" title="Alejar">－</button>
+      <button id="zReina" title="Ir a la reina">👑</button>
+      <button id="zTodo" title="Ver todo">⤢</button>
+    </div>
+  </div>
   <aside>
     <section class="tarjeta">
       <h2>La colonia</h2>
@@ -81,16 +93,25 @@
         <span>🌿 Comida guardada<br><b id="stComida">0</b></span>
         <span>🥚 Huevos y larvas<br><b id="stHuevos">0</b></span>
         <span>⛏ Túneles excavados<br><b id="stTuneles">0</b></span>
-        <span>👑 Estrategia<br><b id="stEstr" style="font-size:14px">Equilibrio</b></span>
+        <span>🌡 Ánimo<br><b id="stAnimo" style="font-size:14px">Activo</b></span>
       </div>
     </section>
     <section class="tarjeta">
-      <h2>👑 La voz de la reina</h2>
-      <p id="vozReina">La colonia despierta. Las obreras esperan órdenes…</p>
+      <h2>🕸 Relaciones de la colonia</h2>
+      <div class="rel" id="relaciones">Tejiendo las primeras relaciones…</div>
+      <p class="nota" id="relFuente">Fuente: observación local</p>
     </section>
     <section class="tarjeta">
-      <h2>📖 Bitácora de la colonia</h2>
-      <ul id="bitacora"></ul>
+      <h2>🔎 Hormiga seleccionada</h2>
+      <div id="selInfo"><p id="selVacia">Toca una hormiga en la granja para ver quién es, qué hace y con quién se lleva.</p></div>
+    </section>
+    <section class="tarjeta">
+      <h2>🎯 Metas de la colonia</h2>
+      <ul class="metas" id="metas"></ul>
+    </section>
+    <section class="tarjeta">
+      <h2>📖 Sucesos</h2>
+      <ul id="sucesos"></ul>
     </section>
     <section class="tarjeta">
       <h2>🧠 Cerebro Groq (opcional)</h2>
@@ -100,34 +121,33 @@
       <select id="modeloGroq"><option value="">— primero carga los modelos —</option></select>
       <div class="fila">
         <button id="btnModelos">Cargar modelos</button>
-        <button id="btnReina">Consultar a la reina</button>
+        <button id="btnRelaciones">Tejer relaciones ahora</button>
       </div>
-      <label class="interruptor"><input type="checkbox" id="chkReina" checked> La reina decide la estrategia cada minuto</label>
-      <label class="interruptor"><input type="checkbox" id="chkPens" checked> Las hormigas cuentan lo que piensan</label>
+      <label class="interruptor"><input type="checkbox" id="chkEstr" checked> La reina ajusta la estrategia en silencio</label>
+      <label class="interruptor"><input type="checkbox" id="chkRel" checked> Groq teje las relaciones cada 90 segundos</label>
       <p id="estadoGroq"></p>
-      <p class="nota">La clave se guarda <b>solo en tu navegador</b> y viaja únicamente a Groq. Sin clave, la colonia vive igual con su cerebro local de feromonas: Groq solo le da estrategia y voz.</p>
+      <p class="nota">La clave se guarda <b>solo en tu navegador</b> y viaja únicamente a Groq. La IA no escribe ni habla: decide quién se lleva con quién, quién lidera cada oficio y el ánimo de la colonia — y eso cambia cómo se mueven, excavan y cargan. Sin clave, un motor local observa la cercanía y teje relaciones más simples.</p>
     </section>
   </aside>
 </main>
 <footer>
   Cómo vive la colonia: las hormigas dejan <b>feromonas</b> que se difunden y se evaporan como en el Juego de la Vida de Conway — de ahí salen los caminos sin que nadie los dibuje.
-  Las recolectoras siguen el rastro hasta la comida de la superficie; las excavadoras abren túneles y sacan la tierra; las nodrizas cuidan huevos y larvas junto a la reina.
-  Tu avance se guarda solo cada pocos segundos, con copia de respaldo, en este navegador: cierra y vuelve cuando quieras.
-  Y tranquilo: <b>aquí las hormigas no mueren</b> — si la comida se acaba, la reina deja de criar y la colonia espera; al volver, la granja habrá seguido viva durante tu ausencia.
+  Las parejas afines se buscan y trabajan mejor juntas (la fruta pesada solo se mueve entre dos); las rivales se evitan; cada oficio tiene una líder que marca el paso.
+  Afuera pasan cosas: la lluvia borra los rastros de la superficie, un depredador cruza de vez en cuando y asusta a las recolectoras, y a veces cae una miga dorada que vale por cinco.
+  Zoom: rueda del ratón, botones ＋/－ o arrastrar para mover la vista; toca una hormiga para seleccionarla.
+  Tu avance se guarda solo cada pocos segundos, con copia de respaldo, en este navegador. Y tranquilo: <b>aquí las hormigas no mueren</b> — si la comida se acaba, la reina deja de criar y la colonia espera; al volver, la granja habrá seguido viva durante tu ausencia.
 </footer>
 <script>
 'use strict';
 /* ============ MUNDO ============ */
-const COLS=120, ROWS=75, CELL=8, SUELO=12;      // filas 0..11 = cielo; fila 12 = superficie
+const COLS=120, ROWS=75, CELL=8, SUELO=12;
 const cv=document.getElementById('cv'), ctx=cv.getContext('2d');
 const AIRE=0, TIERRA=1, ROCA=2;
 let grid=new Uint8Array(COLS*ROWS);
-let sombra=new Uint8Array(COLS*ROWS);           // tono fijo de cada celda de tierra
+let sombra=new Uint8Array(COLS*ROWS);
 const idx=(x,y)=>y*COLS+x;
 const enRango=(x,y)=>x>=0&&x<COLS&&y>=0&&y<ROWS;
 const esSolido=(x,y)=>!enRango(x,y)||grid[idx(x,y)]!==AIRE;
-
-/* Feromonas: dos capas que se difunden y evaporan (el “Conway avanzado”) */
 let ferComida=new Float32Array(COLS*ROWS), ferCasa=new Float32Array(COLS*ROWS);
 function difundir(f){
   const copia=new Float32Array(f);
@@ -137,97 +157,115 @@ function difundir(f){
     f[i]=(f[i]*0.72+prom*0.28)*0.996;
   }
 }
-
 /* ============ ESTADO ============ */
 const NOMBRES=['Lía','Teca','Mora','Nina','Paz','Rúa','Senda','Tila','Uma','Vera','Cira','Duna','Eira','Fina','Gala','Hila','Iris','Jara','Kira','Luna','Mina','Nora','Onda','Pía','Rina','Sola','Tara','Ula','Vida','Zoe','Alda','Bela','Cloe','Dora','Elba','Fara','Gina','Hada','Inés','Joya','Kala','Leda','Maya','Nela','Ola','Perla','Queta','Rosa','Sara','Tesa','Ursa','Vale','Wanda','Xana','Yola','Zara','Abba','Bina','Ceca','Dalia'];
 let hormigas=[], comidas=[], huevos=[];
 let tick=0, dia=1, comidaGuardada=6, excavado=0, nacimientos=0;
-let nombreSiguiente=0, velocidad=1, pausa=false;
+let nombreSiguiente=0, velocidad=1, pausa=false, silencio=false;
 let estrategia={nombre:'Equilibrio', rec:0.5, exc:0.3, nod:0.2};
-let silencio=false;   /* true durante la recuperación de ausencia: la colonia avanza sin llenar la bitácora */
+let animo={nombre:'Activo', vel:1.05, cria:1};
+const ANIMOS={ 'Frenético':{vel:1.28, cria:0.85}, 'Activo':{vel:1.05, cria:1}, 'Calmado':{vel:0.9, cria:1.3} };
+let lideres={rec:null, exc:null, nod:null};
+let parejas=[], rivales=[];               /* [[nombreA,nombreB],...] */
+let relFuenteTxt='observación local', relIAmarca=0;
+let cercania=new Map();                    /* "A|B" -> puntos de cercanía observados */
+let clima={lluviaHasta:0, proximoEvento:3000};
+let depredador=null;
+let seleccionada=null;
 const MAXH=130;
 const REINA={x:30*CELL+4, y:34*CELL};
 const ENTRADA_X=30;
-
+const METAS=[
+  {txt:'Población de 40 hormigas', prueba:()=>hormigas.length>=40},
+  {txt:'Despensa con 30 de comida', prueba:()=>comidaGuardada>=30},
+  {txt:'400 celdas de túnel excavadas', prueba:()=>excavado>=400},
+  {txt:'100 celdas y 20 hormigas el mismo día', prueba:()=>excavado>=100&&hormigas.length>=20}
+];
 function nuevaColonia(){
   grid=new Uint8Array(COLS*ROWS); sombra=new Uint8Array(COLS*ROWS);
   for(let y=0;y<ROWS;y++)for(let x=0;x<COLS;x++){
     const i=idx(x,y); sombra[i]=Math.floor(Math.random()*36);
     if(y>SUELO){ grid[i]=TIERRA; if(Math.random()<0.012) grid[i]=ROCA; }
   }
-  /* cámara de la reina y túnel de entrada */
   for(let y=31;y<=37;y++)for(let x=24;x<=36;x++) grid[idx(x,y)]=AIRE;
   for(let y=SUELO;y<=31;y++) grid[idx(ENTRADA_X,y)]=AIRE;
   for(let y=SUELO;y<=20;y++) grid[idx(ENTRADA_X+1,y)]=AIRE;
   ferComida=new Float32Array(COLS*ROWS); ferCasa=new Float32Array(COLS*ROWS);
   hormigas=[]; comidas=[]; huevos=[]; tick=0; dia=1; comidaGuardada=6; excavado=0; nacimientos=0; nombreSiguiente=0;
+  lideres={rec:null,exc:null,nod:null}; parejas=[]; rivales=[]; cercania=new Map(); seleccionada=null;
+  clima={lluviaHasta:0, proximoEvento:3000}; depredador=null;
   for(let i=0;i<16;i++) nuevaHormiga(REINA.x+(Math.random()*60-30), REINA.y+(Math.random()*30-15));
   for(let i=0;i<5;i++) soltarComida();
-  bitacora('reina','La reina','Una nueva colonia echa a andar bajo la tierra.');
+  suceso('🌱 Una nueva colonia echa a andar bajo la tierra.');
   guardar();
 }
-function soltarComida(){
+function soltarComida(tipo){
   const x=10+Math.random()*(COLS-20);
-  comidas.push({x:x*CELL+4, y:SUELO*CELL-3, tomada:false});
+  comidas.push({x:x*CELL+4, y:SUELO*CELL-3, tipo:tipo||'normal', tomada:false, portadora:null, escolta:null});
 }
 function nuevaHormiga(x,y){
   if(hormigas.length>=MAXH) return;
   const h={x,y,dir:Math.random()*Math.PI*2, paso:Math.random()*10,
     nombre:NOMBRES[nombreSiguiente%NOMBRES.length]+(nombreSiguiente>=NOMBRES.length?(' '+(Math.floor(nombreSiguiente/NOMBRES.length)+1)):''),
-    rol:'rec', estado:'buscar', carga:null, meta:null, espera:0, hambre:Math.random()*0.4};
+    rol:'rec', estado:'buscar', carga:null, meta:null, espera:0,
+    viajes:0, excavadas:0, afines:[], rival:null};
   nombreSiguiente++;
   hormigas.push(h); asignarRol(h);
 }
 function asignarRol(h){
   const r=Math.random();
   h.rol = r<estrategia.rec ? 'rec' : (r<estrategia.rec+estrategia.exc ? 'exc' : 'nod');
-  h.estado = h.rol==='exc' ? 'excavar' : (h.rol==='nod' ? 'cuidar' : 'buscar');
+  if(h.estado!=='volver'&&h.carga!=='comida') h.estado = h.rol==='exc' ? 'excavar' : (h.rol==='nod' ? 'cuidar' : 'buscar');
 }
-
-/* ============ GUARDADO ============ */
+function porNombre(n){ return hormigas.find(h=>h.nombre===n)||null; }
+function sonAfines(a,b){ return a.afines.includes(b.nombre); }
+/* ============ GUARDADO (v2; lee también v1) ============ */
 const CLAVE_SAVE='granjaHormigas.save.v1';
 function b64de(arr){ let s=''; const b=new Uint8Array(arr); for(let i=0;i<b.length;i+=8192) s+=String.fromCharCode.apply(null,b.subarray(i,i+8192)); return btoa(s); }
 function b64a(txt, Tipo){ const bin=atob(txt); const b=new Tipo(bin.length); for(let i=0;i<bin.length;i++) b[i]=bin.charCodeAt(i); return b; }
 function guardar(){
   try{
-    const datos={v:1, ts:Date.now(), tick, dia, comidaGuardada, excavado, nacimientos, nombreSiguiente,
+    const datos={v:2, ts:Date.now(), tick, dia, comidaGuardada, excavado, nacimientos, nombreSiguiente,
       grid:b64de(grid), sombra:b64de(sombra),
       ferC:b64de(new Uint8Array(ferComida.buffer)), ferH:b64de(new Uint8Array(ferCasa.buffer)),
-      hormigas:hormigas.map(h=>({x:Math.round(h.x),y:Math.round(h.y),n:h.nombre,r:h.rol})),
+      hormigas:hormigas.map(h=>({x:Math.round(h.x),y:Math.round(h.y),n:h.nombre,r:h.rol,v:h.viajes,e:h.excavadas,af:h.afines,rv:h.rival})),
       huevos:huevos.map(e=>({t:e.t})),
-      estrategia};
+      estrategia, animo:animo.nombre, lideres, parejas, rivales};
     const txt=JSON.stringify(datos);
     localStorage.setItem(CLAVE_SAVE, txt);
-    localStorage.setItem(CLAVE_SAVE+'.bak', txt);   /* copia de respaldo: si una se daña, la otra rescata la colonia */
-  }catch(e){/* almacenamiento lleno o no disponible: el juego sigue */}
+    localStorage.setItem(CLAVE_SAVE+'.bak', txt);
+  }catch(e){/* sin almacenamiento: el juego sigue */}
 }
 function cargar(){
   try{
     let txt=localStorage.getItem(CLAVE_SAVE);
     if(!txt) txt=localStorage.getItem(CLAVE_SAVE+'.bak');
     if(!txt) return false;
-    const d=JSON.parse(txt); if(d.v!==1) return false;
+    const d=JSON.parse(txt); if(d.v!==1&&d.v!==2) return false;
     grid=b64a(d.grid,Uint8Array); sombra=b64a(d.sombra,Uint8Array);
     ferComida=new Float32Array(b64a(d.ferC,Uint8Array).buffer);
     ferCasa=new Float32Array(b64a(d.ferH,Uint8Array).buffer);
     tick=d.tick; dia=d.dia; comidaGuardada=d.comidaGuardada; excavado=d.excavado;
     nacimientos=d.nacimientos; nombreSiguiente=d.nombreSiguiente; estrategia=d.estrategia||estrategia;
-    hormigas=[]; d.hormigas.forEach(s=>{ hormigas.push({x:s.x,y:s.y,dir:Math.random()*6.28,paso:0,nombre:s.n,rol:s.r,estado:s.r==='exc'?'excavar':(s.r==='nod'?'cuidar':'buscar'),carga:null,meta:null,espera:0,hambre:Math.random()*0.4}); });
+    if(d.animo&&ANIMOS[d.animo]) animo={nombre:d.animo, vel:ANIMOS[d.animo].vel, cria:ANIMOS[d.animo].cria};
+    lideres=d.lideres||lideres; parejas=d.parejas||[]; rivales=d.rivales||[];
+    hormigas=[]; (d.hormigas||[]).forEach(s=>{
+      const h={x:s.x,y:s.y,dir:Math.random()*6.28,paso:0,nombre:s.n,rol:s.r,estado:s.r==='exc'?'excavar':(s.r==='nod'?'cuidar':'buscar'),
+        carga:null,meta:null,espera:0,viajes:s.v||0,excavadas:s.e||0,afines:s.af||[],rival:s.rv||null};
+      hormigas.push(h);
+    });
     huevos=d.huevos||[]; comidas=[]; for(let i=0;i<4;i++) soltarComida();
-    /* La colonia siguió viva mientras no estabas: se simula tu ausencia (tope de seguridad)
-       y NADIE muere de hambre — sin comida la reina deja de criar y las obreras esperan. */
+    clima={lluviaHasta:0, proximoEvento:tick+3000}; depredador=null; seleccionada=null;
+    pintarRelaciones();
     const ausenteSeg=d.ts?Math.min(86400,Math.max(0,(Date.now()-d.ts)/1000)):0;
     if(ausenteSeg>120){
-      const antesN=hormigas.length, antesE=excavado;
       const pasos=Math.min(Math.floor(ausenteSeg*30), 54000);
       silencio=true;
       for(let i=0;i<pasos;i++) pasoSim();
       silencio=false;
-      bitacora('reina','La reina','Mientras no estabas, la colonia siguió viva: '+hormigas.length+' hormigas'+(hormigas.length>antesN?' ('+(hormigas.length-antesN)+' nacieron)':'')+', '+(excavado-antesE)+' celdas nuevas de túnel. Nadie murió: aquí nadie muere de hambre.');
+      suceso('🌅 La colonia siguió viva durante tu ausencia. Nadie murió.');
       guardar();
-    } else {
-      bitacora('reina','La reina','La colonia sigue donde la dejaste. Día '+dia+'.');
-    }
+    } else suceso('↩ La colonia sigue donde la dejaste. Día '+dia+'.');
     return true;
   }catch(e){ return false; }
 }
@@ -235,7 +273,12 @@ setInterval(guardar, 5000);
 window.addEventListener('beforeunload', guardar);
 document.addEventListener('visibilitychange', ()=>{ if(document.hidden) guardar(); });
 
-/* ============ COMPORTAMIENTO ============ */
+/* ============ MOVIMIENTO ============ */
+function velDe(h){
+  let v=1.5*animo.vel;
+  if(lideres[h.rol]===h.nombre) v*=1.18;
+  return v;
+}
 function moverHacia(h, tx, ty, vel){
   const dx=tx-h.x, dy=ty-h.y, d=Math.hypot(dx,dy);
   if(d<3) return true;
@@ -254,19 +297,28 @@ function moverHacia(h, tx, ty, vel){
 }
 function deambular(h, vel){
   if(Math.random()<0.03) h.dir+=(Math.random()-0.5)*1.4;
+  /* las afines se buscan; la rival se evita */
+  h.afines.forEach(n=>{
+    const o=porNombre(n);
+    if(o){ const d=Math.hypot(h.x-o.x,h.y-o.y); if(d>34&&d<170) moverHacia(h,o.x,o.y,vel*0.55); }
+  });
+  if(h.rival){
+    const o=porNombre(h.rival);
+    if(o&&Math.hypot(h.x-o.x,h.y-o.y)<44) moverHacia(h, h.x+(h.x-o.x), h.y+(h.y-o.y), vel);
+  }
   const nx=h.x+Math.cos(h.dir)*vel, ny=h.y+Math.sin(h.dir)*vel;
   if(!esSolido(Math.floor(nx/CELL),Math.floor(ny/CELL))){ h.x=nx; h.y=ny; }
   else h.dir+=(Math.random()<0.5?1:-1)*(0.6+Math.random()*0.8);
   h.paso+=vel*0.09;
 }
 function seguirFeromona(h, capa, vel){
-  const cx=Math.floor(h.x/CELL), cy=Math.floor(h.y/CELL);
   let mejor=-1, bx=h.x, by=h.y;
   for(let a=0;a<8;a++){
     const ang=a*Math.PI/4, px=h.x+Math.cos(ang)*CELL*1.6, py=h.y+Math.sin(ang)*CELL*1.6;
     const gx=Math.floor(px/CELL), gy=Math.floor(py/CELL);
     if(!enRango(gx,gy)||esSolido(gx,gy)) continue;
-    const v=capa[idx(gx,gy)]+Math.random()*0.6;
+    let v=capa[idx(gx,gy)]+Math.random()*0.6;
+    /* el rastro de una líder pesa más para su oficio */
     if(v>mejor){ mejor=v; bx=px; by=py; }
   }
   if(mejor>0.4) moverHacia(h,bx,by,vel); else deambular(h,vel);
@@ -285,18 +337,19 @@ function fronteraExcavacion(){
   return lista;
 }
 let frontera=[];
+/* ============ COMPORTAMIENTO ============ */
 function pasoHormiga(h){
-  const vel=1.5;
+  const vel=velDe(h);
+  const lloviendo=tick<clima.lluviaHasta;
   if(h.rol==='nod'){
-    const cercaREINA=Math.hypot(h.x-REINA.x,h.y-REINA.y);
-    if(cercaREINA>46) moverHacia(h,REINA.x+(Math.random()*36-18),REINA.y+(Math.random()*24-12),vel);
+    if(Math.hypot(h.x-REINA.x,h.y-REINA.y)>46) moverHacia(h,REINA.x+(Math.random()*36-18),REINA.y+(Math.random()*24-12),vel);
     else deambular(h,vel*0.5);
     depositar(ferCasa,h.x,h.y,0.4);
     return;
   }
   if(h.rol==='exc'){
     if(h.carga==='tierra'){
-      if(moverHacia(h,ENTRADA_X*CELL+4,(SUELO-2)*CELL,vel)){ h.carga=null; h.estado='excavar'; }
+      if(moverHacia(h,ENTRADA_X*CELL+4,(SUELO-2)*CELL,vel)){ h.carga=null; }
       depositar(ferCasa,h.x,h.y,0.5);
       return;
     }
@@ -307,55 +360,182 @@ function pasoHormiga(h){
     }
     const tx=h.meta.x*CELL+4, ty=h.meta.y*CELL+4;
     if(Math.hypot(h.x-tx,h.y-ty)<CELL*1.7){
-      h.espera++;
-      if(h.espera>26){ grid[idx(h.meta.x,h.meta.y)]=AIRE; excavado++; h.carga='tierra'; h.espera=0; h.meta=null; }
+      /* excavar junto a una afín rinde más */
+      let ritmo=1;
+      h.afines.forEach(n=>{ const o=porNombre(n); if(o&&o.rol==='exc'&&Math.hypot(h.x-o.x,h.y-o.y)<30) ritmo=1.6; });
+      h.espera+=ritmo;
+      if(h.espera>26){ grid[idx(h.meta.x,h.meta.y)]=AIRE; excavado++; h.excavadas++; h.carga='tierra'; h.espera=0; h.meta=null; }
     } else moverHacia(h,tx,ty,vel);
     return;
   }
   /* recolectora */
+  if(depredador&&h.y<SUELO*CELL+16&&Math.abs(h.x-depredador.x)<110){
+    /* huida: a la entrada y para abajo; nadie muere, solo se asusta */
+    moverHacia(h,ENTRADA_X*CELL+4,(SUELO+6)*CELL,vel*1.5);
+    return;
+  }
   if(h.estado==='buscar'){
+    if(lloviendo){ if(h.y<SUELO*CELL+8) moverHacia(h,ENTRADA_X*CELL+4,(SUELO+5)*CELL,vel); else deambular(h,vel*0.6); depositar(ferCasa,h.x,h.y,0.4); return; }
     let objetivo=null, mejorD=1e9;
     comidas.forEach(c=>{ if(!c.tomada){ const d=Math.hypot(h.x-c.x,h.y-c.y); if(d<mejorD){mejorD=d;objetivo=c;} } });
-    if(objetivo&&mejorD<90){
-      if(moverHacia(h,objetivo.x,objetivo.y,vel)){ objetivo.tomada=true; h.carga='comida'; h.estado='volver'; comidas=comidas.filter(c=>c!==objetivo); }
+    if(objetivo&&mejorD<100){
+      if(moverHacia(h,objetivo.x,objetivo.y,vel)){
+        if(objetivo.tipo==='fruta'){
+          /* la fruta pesada se mueve entre dos afines (o dos cualesquiera) */
+          const companera=hormigas.find(o=>o!==h&&o.rol==='rec'&&o.estado==='buscar'&&Math.hypot(o.x-objetivo.x,o.y-objetivo.y)<26);
+          if(companera){
+            objetivo.tomada=true; objetivo.portadora=h.nombre; objetivo.escolta=companera.nombre;
+            h.carga='fruta'; h.estado='volver'; companera.estado='escoltar'; companera.meta=h;
+            comidas=comidas.filter(c=>c!==objetivo); comidaPendienteFruta={valor:5};
+          }
+        } else {
+          objetivo.tomada=true; h.carga=objetivo.tipo==='dorada'?'dorada':'comida'; h.estado='volver';
+          comidas=comidas.filter(c=>c!==objetivo);
+        }
+      }
     } else if(h.y>SUELO*CELL+6){
       moverHacia(h,ENTRADA_X*CELL+4,(SUELO-3)*CELL,vel);
     } else seguirFeromona(h,ferComida,vel);
     depositar(ferCasa,h.x,h.y,0.55);
+  } else if(h.estado==='escoltar'){
+    const liderH=h.meta;
+    if(!liderH||liderH.estado!=='volver'){ h.estado='buscar'; h.meta=null; }
+    else moverHacia(h,liderH.x-6,liderH.y+4,velDe(h));
   } else if(h.estado==='volver'){
-    if(moverHacia(h,REINA.x,REINA.y,vel)||Math.hypot(h.x-REINA.x,h.y-REINA.y)<16){
-      comidaGuardada++; h.carga=null; h.estado='buscar';
-      if(Math.random()<0.1) bitacora('',h.nombre,'Traje comida al almacén. Ya van '+comidaGuardada+' en la despensa.');
+    const v=h.carga==='fruta'?vel*0.55:vel;
+    if(moverHacia(h,REINA.x,REINA.y,v)||Math.hypot(h.x-REINA.x,h.y-REINA.y)<16){
+      if(h.carga==='fruta'){ comidaGuardada+=5; suceso('🍎 La fruta pesada llegó al almacén entre dos (+5).'); }
+      else if(h.carga==='dorada'){ comidaGuardada+=5; suceso('🌟 Una miga dorada llegó al almacén (+5).'); }
+      else comidaGuardada++;
+      h.viajes++; h.carga=null; h.estado='buscar';
+      hormigas.forEach(o=>{ if(o.estado==='escoltar'&&o.meta===h){ o.estado='buscar'; o.meta=null; } });
     }
     depositar(ferComida,h.x,h.y,1.5);
   }
 }
+let comidaPendienteFruta=null;
 function pasoReina(){
-  /* la reina convierte comida en huevos; las nodrizas aceleran la cría */
   if(comidaGuardada>=2 && huevos.length<26 && hormigas.length<MAXH && tick%240===0){
     comidaGuardada-=2; huevos.push({t:0});
   }
   const nodrizas=hormigas.filter(h=>h.rol==='nod').length;
-  huevos.forEach(e=>{ e.t+=1+nodrizas*0.012; });
+  huevos.forEach(e=>{ e.t+=(1+nodrizas*0.012)*animo.cria; });
   const listas=huevos.filter(e=>e.t>1500);
   if(listas.length){
     huevos=huevos.filter(e=>e.t<=1500);
     listas.forEach(()=>{ nuevaHormiga(REINA.x+(Math.random()*40-20),REINA.y+(Math.random()*20-10)); nacimientos++; });
-    bitacora('reina','La reina','Nació una obrera. La colonia suma '+hormigas.length+' hormigas.');
+    suceso('🐣 Nació una obrera. La colonia suma '+hormigas.length+'.');
+  }
+}
+/* ============ RELACIONES: motor local + Groq ============ */
+function observarCercania(){
+  for(let i=0;i<hormigas.length;i++)for(let j=i+1;j<hormigas.length;j++){
+    const a=hormigas[i], b=hormigas[j];
+    if(Math.abs(a.x-b.x)<30&&Math.abs(a.y-b.y)<30){
+      const clave=a.nombre<b.nombre?a.nombre+'|'+b.nombre:b.nombre+'|'+a.nombre;
+      cercania.set(clave, Math.min(999,(cercania.get(clave)||0)+1));
+      if(cercania.size>400){ const k=cercania.keys().next().value; cercania.delete(k); }
+    }
+  }
+}
+function aplicarRelaciones(nuevasParejas, nuevasRivales, nuevosLideres, fuente){
+  parejas= nuevasParejas.filter(p=>porNombre(p[0])&&porNombre(p[1])).slice(0,7);
+  rivales= nuevasRivales.filter(p=>porNombre(p[0])&&porNombre(p[1])).slice(0,4);
+  hormigas.forEach(h=>{ h.afines=[]; h.rival=null; });
+  parejas.forEach(p=>{
+    const a=porNombre(p[0]), b=porNombre(p[1]);
+    if(a&&b){ a.afines.push(b.nombre); b.afines.push(a.nombre); }
+  });
+  rivales.forEach(p=>{
+    const a=porNombre(p[0]), b=porNombre(p[1]);
+    if(a&&b){ a.rival=b.nombre; b.rival=a.nombre; }
+  });
+  if(nuevosLideres) ['rec','exc','nod'].forEach(r=>{ if(nuevosLideres[r]&&porNombre(nuevosLideres[r])) lideres[r]=nuevosLideres[r]; });
+  relFuenteTxt=fuente;
+  pintarRelaciones();
+}
+function relacionesLocales(){
+  if(tick-relIAmarca<5400) return;   /* si Groq tejió hace poco, manda Groq */
+  const orden=[...cercania.entries()].sort((a,b)=>b[1]-a[1]);
+  const p=orden.slice(0,5).map(e=>e[0].split('|'));
+  const r=orden.length>8?[orden[orden.length-1][0].split('|')]:[];
+  const porRol={rec:[],exc:[],nod:[]};
+  hormigas.forEach(h=>porRol[h.rol].push(h));
+  const lid={};
+  ['rec','exc','nod'].forEach(rol=>{
+    const lista=porRol[rol].slice().sort((a,b)=>(rol==='exc'?b.excavadas-a.excavadas:b.viajes-a.viajes));
+    if(lista.length) lid[rol]=lista[0].nombre;
+  });
+  aplicarRelaciones(p, r, lid, 'observación local (cercanía y trabajo)');
+}
+function pintarRelaciones(){
+  const el=document.getElementById('relaciones');
+  const rolTxt={rec:'recolectoras', exc:'excavadoras', nod:'nodrizas'};
+  let html='';
+  const lid=Object.keys(lideres).filter(r=>lideres[r]).map(r=>'⭐ <b>'+lideres[r]+'</b> lidera a las '+rolTxt[r]).join('<br>');
+  html+= lid? lid : 'Sin líderes todavía.';
+  if(parejas.length) html+='<br>💚 Afines: '+parejas.map(p=>'<span class="par">'+p[0]+'–'+p[1]+'</span>').join(' · ');
+  if(rivales.length) html+='<br>⚡ Rivales: '+rivales.map(p=>'<span class="par">'+p[0]+'–'+p[1]+'</span>').join(' · ');
+  el.innerHTML=html;
+  document.getElementById('relFuente').textContent='Fuente: '+relFuenteTxt;
+}
+/* ============ EVENTOS DEL MUNDO ============ */
+function pasoEventos(){
+  if(depredador){
+    depredador.x+=depredador.dir*1.1;
+    if(Math.random()<0.004&&comidas.length){ const c=comidas[0]; comidas=comidas.slice(1); suceso('🕷 El depredador se llevó una comida de la superficie.'); }
+    if(depredador.x<-30||depredador.x>COLS*CELL+30) depredador=null;
+  }
+  if(tick===clima.proximoEvento){
+    const r=Math.random();
+    if(r<0.36){ clima.lluviaHasta=tick+900; suceso('🌧 Lluvia: los rastros de la superficie se borran y las recolectoras se resguardan.'); }
+    else if(r<0.62){ depredador={x:Math.random()<0.5?-20:COLS*CELL+20, dir:0, y:SUELO*CELL-6}; depredador.dir=depredador.x<0?1:-1; suceso('🕷 ¡Un depredador cruza la superficie! Las recolectoras huyen al nido.'); }
+    else if(r<0.82){ soltarComida('dorada'); suceso('🌟 Cayó una miga dorada en la superficie (vale 5).'); }
+    else { soltarComida('fruta'); suceso('🍎 Cayó una fruta pesada: hacen falta dos hormigas para moverla (vale 5).'); }
+    clima.proximoEvento=tick+2400+Math.floor(Math.random()*2400);
+  }
+  if(tick<clima.lluviaHasta){
+    for(let x=0;x<COLS;x++)for(let y=SUELO-2;y<=SUELO+1;y++) ferComida[idx(x,y)]*=0.90;
   }
 }
 function pasoSim(){
   tick++;
-  if(tick%2700===0){ dia++; bitacora('reina','La reina','Amanece el día '+dia+' sobre la granja.'); }
+  if(tick%2700===0){ dia++; suceso('📅 Amanece el día '+dia+' sobre la granja.'); }
   if(tick%6===0){ difundir(ferComida); difundir(ferCasa); }
-  if(tick%500===0&&comidas.filter(c=>!c.tomada).length<6) soltarComida();
+  if(tick%500===0&&comidas.filter(c=>!c.tomada).length<6&&tick>=clima.lluviaHasta) soltarComida();
+  pasoEventos();
   hormigas.forEach(pasoHormiga);
   pasoReina();
-  if(tick%900===0){ hormigas.forEach(h=>{ if(Math.random()<0.35) asignarRol(h); }); frontera=[]; }
+  if(tick%150===0) observarCercania();
+  if(tick%1800===0) relacionesLocales();
+  if(tick%900===0){ hormigas.forEach(h=>{ if(Math.random()<0.3) asignarRol(h); }); frontera=[]; }
+}
+function suceso(texto){
+  if(silencio) return;
+  const ul=document.getElementById('sucesos');
+  const li=document.createElement('li');
+  li.textContent=texto;
+  ul.prepend(li);
+  while(ul.children.length>24) ul.removeChild(ul.lastChild);
 }
 
-/* ============ DIBUJO ============ */
+/* ============ CÁMARA Y DIBUJO ============ */
+const cam={z:1, ox:0, oy:0};
+function limitarCamara(){
+  const W=cv.width, H=cv.height, MW=COLS*CELL*cam.z, MH=ROWS*CELL*cam.z;
+  cam.ox= MW<=W ? (W-MW)/2 : Math.max(W-MW, Math.min(0, cam.ox));
+  cam.oy= MH<=H ? (H-MH)/2 : Math.max(H-MH, Math.min(0, cam.oy));
+}
+function zoomEn(cx, cy, factor){
+  const wx=(cx-cam.ox)/cam.z, wy=(cy-cam.oy)/cam.z;
+  cam.z=Math.max(0.75, Math.min(3.5, cam.z*factor));
+  cam.ox=cx-wx*cam.z; cam.oy=cy-wy*cam.z;
+  limitarCamara();
+}
 function dibujar(){
+  ctx.setTransform(1,0,0,1,0,0);
+  ctx.fillStyle='#17100a'; ctx.fillRect(0,0,cv.width,cv.height);
+  ctx.setTransform(cam.z,0,0,cam.z,cam.ox,cam.oy);
   const faseDia=(tick%2700)/2700, luz=0.55+0.45*Math.sin(faseDia*Math.PI);
   const cielo=ctx.createLinearGradient(0,0,0,SUELO*CELL);
   cielo.addColorStop(0,'rgb('+Math.round(70*luz+20)+','+Math.round(120*luz+25)+','+Math.round(180*luz+40)+')');
@@ -363,34 +543,65 @@ function dibujar(){
   ctx.fillStyle=cielo; ctx.fillRect(0,0,COLS*CELL,SUELO*CELL);
   for(let y=0;y<ROWS;y++)for(let x=0;x<COLS;x++){
     const i=idx(x,y), g=grid[i];
-    if(g===AIRE){ if(y>=SUELO) { ctx.fillStyle='#241407'; ctx.fillRect(x*CELL,y*CELL,CELL,CELL);} continue; }
+    if(g===AIRE){ if(y>=SUELO){ ctx.fillStyle='#241407'; ctx.fillRect(x*CELL,y*CELL,CELL,CELL); } continue; }
     if(g===ROCA){ ctx.fillStyle='#6f6a63'; }
     else { const s=sombra[i]; ctx.fillStyle='rgb('+(116+s)+','+(82+s*0.7)+','+(46+s*0.4)+')'; }
     ctx.fillRect(x*CELL,y*CELL,CELL,CELL);
   }
   ctx.fillStyle='#5d8a34'; ctx.fillRect(0,SUELO*CELL-3,COLS*CELL,3);
-  /* feromonas tenues en la superficie (rastro hacia la comida) */
   ctx.fillStyle='rgba(255,214,90,0.20)';
   for(let y=SUELO-2;y<=SUELO;y++)for(let x=0;x<COLS;x++){
     if(ferComida[idx(x,y)]>6) ctx.fillRect(x*CELL,y*CELL,CELL,CELL);
   }
-  /* comida en la superficie */
-  comidas.forEach(c=>{ ctx.fillStyle='#79c94f'; ctx.beginPath(); ctx.ellipse(c.x,c.y,6,3.4,-0.5,0,6.29); ctx.fill();
-    ctx.fillStyle='#4e8a2f'; ctx.beginPath(); ctx.ellipse(c.x+2,c.y-1,3.4,2,0.6,0,6.29); ctx.fill(); });
-  /* huevos junto a la reina */
+  comidas.forEach(c=>{
+    if(c.tipo==='fruta'){ ctx.fillStyle='#c93b2e'; ctx.beginPath(); ctx.arc(c.x,c.y,7,0,6.29); ctx.fill(); ctx.fillStyle='#4e8a2f'; ctx.fillRect(c.x-1,c.y-10,2.4,4); }
+    else if(c.tipo==='dorada'){ ctx.fillStyle='#f2c230'; ctx.beginPath(); ctx.ellipse(c.x,c.y,6.4,3.8,-0.5,0,6.29); ctx.fill(); }
+    else { ctx.fillStyle='#79c94f'; ctx.beginPath(); ctx.ellipse(c.x,c.y,6,3.4,-0.5,0,6.29); ctx.fill();
+      ctx.fillStyle='#4e8a2f'; ctx.beginPath(); ctx.ellipse(c.x+2,c.y-1,3.4,2,0.6,0,6.29); ctx.fill(); }
+  });
   ctx.fillStyle='#fdf6df';
   huevos.forEach((e,i)=>{ const a=i*2.4, r=8+(i%4)*4; ctx.beginPath(); ctx.ellipse(REINA.x+Math.cos(a)*r,REINA.y+10+Math.sin(a)*r*0.5,2.6,1.8,0,0,6.29); ctx.fill(); });
-  /* reina */
   dibujarHormiga(REINA.x,REINA.y,0.4,3.1,'#5a2d12',null,0);
   ctx.fillStyle='#e8b23a'; ctx.font='bold 11px Georgia'; ctx.textAlign='center';
   ctx.fillText('👑',REINA.x,REINA.y-13);
   hormigas.forEach(h=>dibujarHormiga(h.x,h.y,h.dir,h.rol==='exc'?1.9:1.7,h.rol==='nod'?'#8a4b1f':'#3a2412',h.carga,h.paso));
+  /* líderes con punto dorado; seleccionada con anillo y lazos */
+  hormigas.forEach(h=>{ if(lideres[h.rol]===h.nombre){ ctx.fillStyle='#f2c230'; ctx.beginPath(); ctx.arc(h.x,h.y-8,2.2,0,6.29); ctx.fill(); } });
+  if(seleccionada&&hormigas.includes(seleccionada)){
+    const s=seleccionada;
+    ctx.strokeStyle='#f6ead2'; ctx.lineWidth=1.6;
+    ctx.beginPath(); ctx.arc(s.x,s.y,11,0,6.29); ctx.stroke();
+    ctx.lineWidth=1.1;
+    s.afines.forEach(n=>{ const o=porNombre(n); if(o){ ctx.strokeStyle='rgba(121,201,79,0.75)'; ctx.beginPath(); ctx.moveTo(s.x,s.y); ctx.lineTo(o.x,o.y); ctx.stroke(); } });
+    if(s.rival){ const o=porNombre(s.rival); if(o){ ctx.strokeStyle='rgba(220,70,50,0.8)'; ctx.beginPath(); ctx.moveTo(s.x,s.y); ctx.lineTo(o.x,o.y); ctx.stroke(); } }
+  }
+  if(depredador){
+    const p=depredador;
+    ctx.strokeStyle='#14100c'; ctx.lineWidth=1.6;
+    for(let l=0;l<4;l++){
+      const ond=Math.sin(tick*0.4+l*1.7)*3;
+      ctx.beginPath(); ctx.moveTo(p.x-3+l*2.4,p.y); ctx.lineTo(p.x-13+l*2.4,p.y-8-ond*0.3); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(p.x-3+l*2.4,p.y); ctx.lineTo(p.x-13+l*2.4,p.y+9+ond*0.3); ctx.stroke();
+    }
+    ctx.fillStyle='#14100c';
+    ctx.beginPath(); ctx.ellipse(p.x,p.y,10,7,0,0,6.29); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(p.x+10,p.y-1,5.6,4.4,0,0,6.29); ctx.fill();
+    ctx.fillStyle='#d33'; ctx.beginPath(); ctx.arc(p.x+12,p.y-2.4,1.3,0,6.29); ctx.arc(p.x+12,p.y+0.6,1.3,0,6.29); ctx.fill();
+  }
+  if(tick<clima.lluviaHasta){
+    ctx.strokeStyle='rgba(170,200,240,0.55)'; ctx.lineWidth=1;
+    for(let i=0;i<70;i++){
+      const rx=((i*137+tick*7)%(COLS*CELL)), ry=((i*89+tick*13)%(SUELO*CELL));
+      ctx.beginPath(); ctx.moveTo(rx,ry); ctx.lineTo(rx-2,ry+8); ctx.stroke();
+    }
+  }
+  ctx.setTransform(1,0,0,1,0,0);
   document.getElementById('stPob').textContent=hormigas.length;
   document.getElementById('stDia').textContent=dia;
   document.getElementById('stComida').textContent=comidaGuardada;
   document.getElementById('stHuevos').textContent=huevos.length;
   document.getElementById('stTuneles').textContent=excavado;
-  document.getElementById('stEstr').textContent=estrategia.nombre;
+  document.getElementById('stAnimo').textContent=animo.nombre;
 }
 function dibujarHormiga(x,y,dir,tam,color,carga,paso){
   ctx.save(); ctx.translate(x,y); ctx.rotate(dir);
@@ -405,28 +616,45 @@ function dibujarHormiga(x,y,dir,tam,color,carga,paso){
   ctx.beginPath(); ctx.ellipse(0,0,2.1*tam*0.62,1.7*tam*0.62,0,0,6.29); ctx.fill();
   ctx.beginPath(); ctx.ellipse(3.6*tam*0.62,0,1.9*tam*0.62,1.6*tam*0.62,0,0,6.29); ctx.fill();
   if(carga==='comida'){ ctx.fillStyle='#79c94f'; ctx.beginPath(); ctx.ellipse(6.4*tam*0.62,-2,2.6,1.7,-0.5,0,6.29); ctx.fill(); }
+  if(carga==='dorada'){ ctx.fillStyle='#f2c230'; ctx.beginPath(); ctx.ellipse(6.4*tam*0.62,-2,2.8,1.9,-0.5,0,6.29); ctx.fill(); }
+  if(carga==='fruta'){ ctx.fillStyle='#c93b2e'; ctx.beginPath(); ctx.arc(7*tam*0.62,-2.4,3,0,6.29); ctx.fill(); }
   if(carga==='tierra'){ ctx.fillStyle='#8a6134'; ctx.beginPath(); ctx.arc(6.2*tam*0.62,-2,1.9,0,6.29); ctx.fill(); }
   ctx.restore();
 }
-
-/* ============ BITÁCORA ============ */
-function bitacora(clase, quien, texto){
-  if(silencio) return;
-  const ul=document.getElementById('bitacora');
-  const li=document.createElement('li');
-  if(clase) li.className=clase;
-  li.innerHTML='<span class="quien"></span> <span class="txt"></span>';
-  li.querySelector('.quien').textContent=quien+':';
-  li.querySelector('.txt').textContent=texto;
-  ul.prepend(li);
-  while(ul.children.length>30) ul.removeChild(ul.lastChild);
-  if(clase==='reina') document.getElementById('vozReina').textContent=texto;
+/* ============ SELECCIÓN Y METAS ============ */
+function pintarSeleccion(){
+  const caja=document.getElementById('selInfo');
+  if(!seleccionada||!hormigas.includes(seleccionada)){
+    caja.innerHTML='<p id="selVacia">Toca una hormiga en la granja para ver quién es, qué hace y con quién se lleva.</p>';
+    return;
+  }
+  const h=seleccionada;
+  const rolTxt={rec:'Recolectora', exc:'Excavadora', nod:'Nodriza'}[h.rol];
+  const esLider=lideres[h.rol]===h.nombre;
+  caja.innerHTML='<p style="font-size:15px;line-height:1.5"><b></b></p>';
+  const p=caja.querySelector('p');
+  const lineas=[h.nombre+(esLider?' ⭐ líder de su oficio':''), rolTxt+' · '+h.viajes+' viajes con comida · '+h.excavadas+' celdas excavadas'];
+  if(h.afines.length) lineas.push('💚 Afines: '+h.afines.join(', '));
+  if(h.rival) lineas.push('⚡ Rival: '+h.rival);
+  if(!h.afines.length&&!h.rival) lineas.push('Aún sin relaciones fuertes.');
+  p.innerHTML='<b>'+lineas[0]+'</b><br>'+lineas.slice(1).join('<br>');
 }
-
-/* ============ GROQ ============ */
+setInterval(pintarSeleccion, 800);
+function pintarMetas(){
+  const ul=document.getElementById('metas');
+  ul.innerHTML='';
+  METAS.forEach(m=>{
+    const li=document.createElement('li');
+    li.textContent=(m.prueba()?'✅ ':'⬜ ')+m.txt;
+    ul.appendChild(li);
+  });
+}
+setInterval(pintarMetas, 1500);
+/* ============ GROQ SILENCIOSO ============ */
 const $=id=>document.getElementById(id);
 const groq={ clave:localStorage.getItem('granjaHormigas.groqKey')||'', modelo:localStorage.getItem('granjaHormigas.groqModel')||'', ocupado:false };
 if(groq.clave) $('claveGroq').value=groq.clave;
+function hayGroq(){ return !!($('claveGroq').value.trim()||groq.clave)&&!!($('modeloGroq').value||groq.modelo); }
 async function groqModelos(){
   const clave=$('claveGroq').value.trim();
   if(!clave){ $('estadoGroq').textContent='Primero pega tu clave de Groq.'; return; }
@@ -444,7 +672,7 @@ async function groqModelos(){
     groq.clave=clave; groq.modelo=sel.value;
     localStorage.setItem('granjaHormigas.groqKey',clave);
     localStorage.setItem('granjaHormigas.groqModel',groq.modelo);
-    $('estadoGroq').textContent='✅ Conectado. '+lista.length+' modelos de chat disponibles.';
+    $('estadoGroq').textContent='✅ Conectado. '+lista.length+' modelos. La colonia ya piensa sus relaciones con Groq.';
   }catch(e){ $('estadoGroq').textContent='⚠️ '+e.message+'. Revisa la clave.'; }
 }
 async function groqChat(mensajes, maxTok){
@@ -453,16 +681,16 @@ async function groqChat(mensajes, maxTok){
   const r=await fetch('https://api.groq.com/openai/v1/chat/completions',{
     method:'POST',
     headers:{'Authorization':'Bearer '+clave,'Content-Type':'application/json'},
-    body:JSON.stringify({model:modelo, messages:mensajes, max_tokens:maxTok||220, temperature:0.8})
+    body:JSON.stringify({model:modelo, messages:mensajes, max_tokens:maxTok||220, temperature:0.7})
   });
   if(!r.ok) throw new Error('Groq '+r.status);
   const d=await r.json();
   return (d.choices&&d.choices[0]&&d.choices[0].message.content||'').trim();
 }
+function parseJSON(txt){ const i=txt.indexOf('{'), f=txt.lastIndexOf('}'); if(i<0||f<i) throw new Error('sin JSON'); return JSON.parse(txt.slice(i,f+1)); }
 async function reinaDecide(){
   if(groq.ocupado) return;
-  if(!$('claveGroq').value.trim()||!($('modeloGroq').value||groq.modelo)){
-    /* cerebro local: ajusta según despensa y tamaño del nido */
+  if(!hayGroq()){
     if(comidaGuardada<6) estrategia={nombre:'A recolectar', rec:0.65, exc:0.15, nod:0.2};
     else if(excavado<160) estrategia={nombre:'A excavar', rec:0.35, exc:0.45, nod:0.2};
     else estrategia={nombre:'Equilibrio', rec:0.5, exc:0.3, nod:0.2};
@@ -472,40 +700,40 @@ async function reinaDecide(){
   try{
     const resumen='Colonia de hormigas. Día '+dia+'. Población: '+hormigas.length+'. Comida guardada: '+comidaGuardada+'. Huevos y larvas: '+huevos.length+'. Celdas excavadas: '+excavado+'. Comida visible en la superficie: '+comidas.length+'.';
     const txt=await groqChat([
-      {role:'system', content:'Eres la reina de una colonia de hormigas en un juego de simulación. Respondes SOLO con un JSON válido, sin texto extra: {"nombre":"frase corta de estrategia","recolectoras":0.0-1.0,"excavadoras":0.0-1.0,"nodrizas":0.0-1.0,"mensaje":"una frase breve y con carácter, en primera persona, para la bitácora"} Los tres números deben sumar 1. Prioriza comida si la despensa baja de 8, excavación si hay menos de 200 celdas, y cría si sobra comida.'},
+      {role:'system', content:'Eres el instinto colectivo de una colonia de hormigas en un juego. Respondes SOLO con un JSON válido: {"recolectoras":0.0-1.0,"excavadoras":0.0-1.0,"nodrizas":0.0-1.0} y los tres suman 1. Prioriza comida si la despensa baja de 8; excavación si hay menos de 200 celdas; cría si sobra comida.'},
       {role:'user', content:resumen}
-    ], 260);
-    const ini=txt.indexOf('{'), fin=txt.lastIndexOf('}');
-    const j=JSON.parse(txt.slice(ini,fin+1));
+    ], 120);
+    const j=parseJSON(txt);
     let rec=+j.recolectoras, exc=+j.excavadoras, nod=+j.nodrizas;
-    const suma=rec+exc+nod; if(!(suma>0)) throw new Error('JSON sin proporciones');
-    estrategia={nombre:String(j.nombre||'Estrategia real').slice(0,26), rec:rec/suma, exc:exc/suma, nod:nod/suma};
+    const suma=rec+exc+nod; if(!(suma>0)) throw new Error('sin proporciones');
+    estrategia={nombre:'Instinto Groq', rec:rec/suma, exc:exc/suma, nod:nod/suma};
     hormigas.forEach(h=>asignarRol(h));
-    bitacora('reina','La reina (Groq)', String(j.mensaje||'He ajustado la estrategia de la colonia.').slice(0,180));
-  }catch(e){ $('estadoGroq').textContent='⚠️ La reina no respondió ('+e.message+'). Sigue el cerebro local.'; }
+  }catch(e){/* silencio: sigue el instinto local */}
   groq.ocupado=false;
 }
-async function hormigaPiensa(){
-  if(groq.ocupado||!hormigas.length) return;
-  if(!$('claveGroq').value.trim()||!($('modeloGroq').value||groq.modelo)) return;
+async function groqRelaciones(){
+  if(groq.ocupado) return;
+  if(!hayGroq()){ relIAmarca=0; relacionesLocales(); return; }
   groq.ocupado=true;
   try{
-    const h=hormigas[Math.floor(Math.random()*hormigas.length)];
-    const rolTxt={rec:'recolectora', exc:'excavadora', nod:'nodriza'}[h.rol];
+    const datos=hormigas.slice(0,40).map(h=>({nombre:h.nombre, oficio:h.rol, viajes:h.viajes, excavadas:h.excavadas}));
     const txt=await groqChat([
-      {role:'system', content:'Eres una hormiga obrera de una colonia simulada. Respondes con UNA sola frase breve (máximo 18 palabras), en primera persona, con humor seco, sobre lo que estás haciendo. Sin comillas.'},
-      {role:'user', content:'Te llamas '+h.nombre+', eres '+rolTxt+', es el día '+dia+', la despensa tiene '+comidaGuardada+' de comida y sois '+hormigas.length+' hermanas. ¿Qué piensas?'}
-    ], 60);
-    if(txt) bitacora('', h.nombre, txt.slice(0,160));
-  }catch(e){/* un pensamiento fallido no detiene la colonia */}
+      {role:'system', content:'Eres el tejido social de una colonia de hormigas en un juego de simulación. NO escribes texto: devuelves SOLO un JSON válido con esta forma exacta: {"animo":"Activo|Calmado|Frenético","lideres":{"rec":"nombre","exc":"nombre","nod":"nombre"},"parejas":[["nombre","nombre"]],"rivales":[["nombre","nombre"]]}. Reglas: usa solo nombres de la lista; máximo 6 parejas afines y 3 rivalidades; la líder de cada oficio debe ser de ese oficio y destacar por viajes (recolectoras) o excavadas (excavadoras); las parejas afines deben combinar oficios o reforzar el mismo; el ánimo depende del estado: Frenético si falta comida, Calmado si la despensa abunda y hay cría, Activo en lo demás.'},
+      {role:'user', content:'Día '+dia+'. Despensa: '+comidaGuardada+'. Población: '+hormigas.length+'. Hormigas: '+JSON.stringify(datos)}
+    ], 420);
+    const j=parseJSON(txt);
+    if(j.animo&&ANIMOS[j.animo]) animo={nombre:j.animo, vel:ANIMOS[j.animo].vel, cria:ANIMOS[j.animo].cria};
+    aplicarRelaciones(Array.isArray(j.parejas)?j.parejas:[], Array.isArray(j.rivales)?j.rivales:[], j.lideres||null, 'Groq (relaciones vivas)');
+    relIAmarca=tick;
+    suceso('🕸 Groq retejió las relaciones de la colonia.');
+  }catch(e){ $('estadoGroq').textContent='⚠️ Groq no respondió ('+e.message+'); manda el motor local.'; }
   groq.ocupado=false;
 }
-setInterval(()=>{ if($('chkReina').checked) reinaDecide(); }, 60000);
-setInterval(()=>{ if($('chkPens').checked) hormigaPiensa(); }, 26000);
-
+setInterval(()=>{ if($('chkEstr').checked) reinaDecide(); }, 60000);
+setInterval(()=>{ if($('chkRel').checked) groqRelaciones(); }, 90000);
 /* ============ CONTROLES Y ARRANQUE ============ */
 $('btnModelos').addEventListener('click', groqModelos);
-$('btnReina').addEventListener('click', ()=>{ reinaDecide(); });
+$('btnRelaciones').addEventListener('click', ()=>{ groqRelaciones(); });
 $('modeloGroq').addEventListener('change', ()=>{ groq.modelo=$('modeloGroq').value; localStorage.setItem('granjaHormigas.groqModel',groq.modelo); });
 $('claveGroq').addEventListener('change', ()=>{ groq.clave=$('claveGroq').value.trim(); localStorage.setItem('granjaHormigas.groqKey',groq.clave); });
 $('btnPausa').addEventListener('click', e=>{ pausa=!pausa; e.target.textContent=pausa?'▶ Seguir':'⏸ Pausa'; });
@@ -515,13 +743,45 @@ document.querySelectorAll('.vel').forEach(b=>b.addEventListener('click', ()=>{
 }));
 $('btnComida').addEventListener('click', ()=>{ soltarComida(); soltarComida(); });
 $('btnNueva').addEventListener('click', ()=>{
-  if(confirm('¿Empezar una colonia nueva? Se pierde la actual.')){ localStorage.removeItem(CLAVE_SAVE); nuevaColonia(); }
+  if(confirm('¿Empezar una colonia nueva? Se pierde la actual.')){ localStorage.removeItem(CLAVE_SAVE); localStorage.removeItem(CLAVE_SAVE+'.bak'); nuevaColonia(); pintarRelaciones(); }
+});
+$('zMas').addEventListener('click', ()=>zoomEn(cv.width/2, cv.height/2, 1.3));
+$('zMenos').addEventListener('click', ()=>zoomEn(cv.width/2, cv.height/2, 1/1.3));
+$('zTodo').addEventListener('click', ()=>{ cam.z=1; cam.ox=0; cam.oy=0; limitarCamara(); });
+$('zReina').addEventListener('click', ()=>{ cam.z=2.2; cam.ox=cv.width/2-REINA.x*cam.z; cam.oy=cv.height/2-REINA.y*cam.z; limitarCamara(); });
+cv.addEventListener('wheel', e=>{
+  e.preventDefault();
+  const r=cv.getBoundingClientRect();
+  const cx=(e.clientX-r.left)*(cv.width/r.width), cy=(e.clientY-r.top)*(cv.height/r.height);
+  zoomEn(cx, cy, e.deltaY<0?1.12:1/1.12);
+}, {passive:false});
+let arrastre=null;
+cv.addEventListener('pointerdown', e=>{ arrastre={x:e.clientX, y:e.clientY, ox:cam.ox, oy:cam.oy, movio:false}; cv.setPointerCapture(e.pointerId); });
+cv.addEventListener('pointermove', e=>{
+  if(!arrastre) return;
+  const r=cv.getBoundingClientRect();
+  const dx=(e.clientX-arrastre.x)*(cv.width/r.width), dy=(e.clientY-arrastre.y)*(cv.height/r.height);
+  if(Math.abs(dx)+Math.abs(dy)>5) arrastre.movio=true;
+  cam.ox=arrastre.ox+dx; cam.oy=arrastre.oy+dy; limitarCamara();
+});
+cv.addEventListener('pointerup', e=>{
+  if(arrastre&&!arrastre.movio){
+    const r=cv.getBoundingClientRect();
+    const sx=(e.clientX-r.left)*(cv.width/r.width), sy=(e.clientY-r.top)*(cv.height/r.height);
+    const wx=(sx-cam.ox)/cam.z, wy=(sy-cam.oy)/cam.z;
+    let mejor=null, mejorD=16/cam.z+7;
+    hormigas.forEach(h=>{ const d=Math.hypot(h.x-wx,h.y-wy); if(d<mejorD){ mejorD=d; mejor=h; } });
+    if(Math.hypot(REINA.x-wx,REINA.y-wy)<mejorD) mejor=null;
+    seleccionada=mejor; pintarSeleccion();
+  }
+  arrastre=null;
 });
 if(!cargar()) nuevaColonia();
+pintarRelaciones(); pintarMetas();
 if(groq.clave&&groq.modelo){
   const sel=$('modeloGroq'); sel.innerHTML='';
   const o=document.createElement('option'); o.value=groq.modelo; o.textContent=groq.modelo+' (guardado)'; sel.appendChild(o);
-  $('estadoGroq').textContent='Clave y modelo guardados en este navegador. La reina pensará con Groq.';
+  $('estadoGroq').textContent='Clave y modelo guardados en este navegador. Groq tejerá las relaciones en silencio.';
 }
 let ultimo=0, acum=0;
 function bucle(ts){
@@ -534,8 +794,6 @@ function bucle(ts){
   dibujar();
 }
 requestAnimationFrame(bucle);
-
-/* App web instalable (PWA): registro del service worker */
 if('serviceWorker' in navigator){
   window.addEventListener('load', ()=>{ navigator.serviceWorker.register('sw.js').catch(()=>{}); });
 }

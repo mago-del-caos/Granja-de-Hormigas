@@ -1,5 +1,5 @@
 /* Granja de Hormigas — service worker: la granja abre aunque no haya red */
-const CACHE = 'granja-hormigas-v1';
+const CACHE = 'granja-hormigas-v2';
 const BASE = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-maskable.png'];
 
 self.addEventListener('install', e => {
